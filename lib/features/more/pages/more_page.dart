@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../shared/constants/app_constants.dart';
 import '../providers/settings_provider.dart';
 import '../../../core/services/history_service.dart';
@@ -10,7 +11,6 @@ import '../../../core/services/library_service.dart';
 import '../../../core/services/library_management_service.dart';
 import '../../history/providers/history_provider.dart';
 import '../../favorites/providers/favorites_provider.dart';
-import '../../paywall_screen.dart';
 
 class MorePage extends ConsumerStatefulWidget {
   const MorePage({super.key});
@@ -45,27 +45,6 @@ class _MorePageState extends ConsumerState<MorePage> {
       body: ListView(
         padding: const EdgeInsets.all(AppConstants.spacingM),
         children: [
-
-          _buildSection(
-            context,
-            'Premium',
-            [
-              _buildListTile(
-                context,
-                'Go Premium',
-                'Unlock all premium features',
-                Icons.workspace_premium,
-                () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const PaywallScreen(),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
           // Appearance Section
           _buildSection(
             context,
@@ -185,20 +164,46 @@ class _MorePageState extends ConsumerState<MorePage> {
               //     _showHelp(context);
               //   },
               // ),
-              // _buildListTile(
-              //   context,
-              //   'Privacy Policy',
-              //   'How we handle your data',
-              //   Icons.privacy_tip,
-              //   () {
-              //     _showPrivacyPolicy(context);
-              //   },
-              // ),
+              _buildListTile(
+                context,
+                'Privacy Policy',
+                'How we handle your data',
+                Icons.privacy_tip,
+                () => _openLink(
+                  'https://sites.google.com/view/tachiyomi-novel/home',
+                ),
+              ),
+              _buildListTile(
+                context,
+                'Terms of Use',
+                'Conditions for using the app',
+                Icons.description,
+                () => _openLink(
+                  'https://sites.google.com/view/tachiyomi-terms/home',
+                ),
+              ),
             ],
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _openLink(String url) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (e) {
+      debugPrint('MorePage: could not open $url - $e');
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the page')),
+      );
+    }
   }
 
   Widget _buildSection(BuildContext context, String title, List<Widget> children) {

@@ -8,9 +8,9 @@ workflows:
       ios_signing:
         bundle_identifier: com.tachiyomi.tachiyomiapp
         provisioning_profiles:
-          - Provisioning_com.tachiyomi.tachiyomiapp
+          - tachiyomiprovi
         certificates:
-          - store1_cerificate
+          - certificate
     scripts:
       - name: Set up code signing settings on Xcode project
         script: xcode-project use-profiles

@@ -4,7 +4,7 @@ workflows:
     integrations:
       app_store_connect: store1_ahmed_api
     environment:
-      flutter: 3.41.7
+      flutter: 3.47.3
       ios_signing:
         bundle_identifier: com.tachiyomi.tachiyomiapp
         provisioning_profiles:

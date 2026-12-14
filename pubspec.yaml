@@ -91,6 +91,11 @@ dev_dependencies:
 # The following section is specific to Flutter packages.
 flutter:
 
+  # google_mobile_ads depends on the webview_flutter_wkwebview CocoaPod, so keep
+  # every native plugin on CocoaPods instead of Swift Package Manager.
+  config:
+    enable-swift-package-manager: false
+
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.

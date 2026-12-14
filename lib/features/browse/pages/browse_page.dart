@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tachomi_novel/const.dart';
 import '../../../core/models/novel.dart';
+import '../../../core/novel/novel_sources.dart';
+import '../../../core/services/provider_access_service.dart';
+import '../../../shared/widgets/paginated_grid.dart';
 import '../../../core/services/library_service.dart';
 import '../../../shared/widgets/novel_card.dart';
 import '../../../shared/widgets/filter_chip.dart' as custom;
@@ -30,8 +33,11 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
     super.initState();
     // Load novels when page initializes
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      print('BrowsePage: Initializing and loading novels...');
-      ref.read(browseNotifierProvider.notifier).loadNovels();
+      // While the config JSON is still loading, the provider listener loads
+      // the right catalog once the result arrives.
+      if (!ref.read(providerAccessProvider).isLoading) {
+        ref.read(browseNotifierProvider.notifier).loadNovels();
+      }
     });
   }
 
@@ -75,112 +81,90 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
             icon: const Icon(Icons.search),
             onPressed: _showSearchDialog,
           ),
-          IconButton(
-            icon: const Icon(Icons.sort),
-            onPressed: _showSortDialog,
-          ),
+          IconButton(icon: const Icon(Icons.sort), onPressed: _showSortDialog),
         ],
       ),
       body: contentType == ContentType.manga
           ? const MangaBrowseView()
           : Column(
-        children: [
-          // Filter Chips
-          Container(
-            height: 60,
-            padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingS),
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacingM),
               children: [
-                custom.FilterChip(
-                  label: AppConstants.filterAll,
-                  isSelected: _selectedFilter == AppConstants.filterAll,
-                  onTap: () => _onFilterChanged(AppConstants.filterAll),
+                // Filter Chips
+                Container(
+                  height: 60,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppConstants.spacingS,
+                  ),
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppConstants.spacingM,
+                    ),
+                    children: [
+                      if (ref.watch(additionalProvidersEnabledProvider)) ...[
+                        ..._buildSourceChips(),
+                        const VerticalDivider(
+                          width: AppConstants.spacingL,
+                          indent: AppConstants.spacingS,
+                          endIndent: AppConstants.spacingS,
+                        ),
+                      ],
+                      ..._buildCategoryChips(),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: AppConstants.spacingS),
-                custom.FilterChip(
-                  label: AppConstants.filterDramatic,
-                  isSelected: _selectedFilter == AppConstants.filterDramatic,
-                  onTap: () => _onFilterChanged(AppConstants.filterDramatic),
-                ),
-                const SizedBox(width: AppConstants.spacingS),
-                custom.FilterChip(
-                  label: AppConstants.filterRevenge,
-                  isSelected: _selectedFilter == AppConstants.filterRevenge,
-                  onTap: () => _onFilterChanged(AppConstants.filterRevenge),
-                ),
-                const SizedBox(width: AppConstants.spacingS),
-                custom.FilterChip(
-                  label: AppConstants.filterLove,
-                  isSelected: _selectedFilter == AppConstants.filterLove,
-                  onTap: () => _onFilterChanged(AppConstants.filterLove),
-                ),
-                const SizedBox(width: AppConstants.spacingS),
-                custom.FilterChip(
-                  label: AppConstants.filterRomantic,
-                  isSelected: _selectedFilter == AppConstants.filterRomantic,
-                  onTap: () => _onFilterChanged(AppConstants.filterRomantic),
+
+                // Novels Grid
+                Expanded(
+                  child: browseState.when(
+                    data: (novels) => _buildNovelsGrid(novels),
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (error, stack) => Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 64,
+                            color: theme.colorScheme.error,
+                          ),
+                          const SizedBox(height: AppConstants.spacingM),
+                          Text(
+                            'Failed to load novels',
+                            style: theme.textTheme.headlineSmall,
+                          ),
+                          const SizedBox(height: AppConstants.spacingS),
+                          Text(
+                            error.toString(),
+                            style: theme.textTheme.bodyMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: AppConstants.spacingM),
+                          ElevatedButton(
+                            onPressed: () {
+                              ref
+                                  .read(browseNotifierProvider.notifier)
+                                  .loadNovels();
+                            },
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
-          ),
-          
-          // Novels Grid
-          Expanded(
-            child: browseState.when(
-              data: (novels) => _buildNovelsGrid(novels),
-              loading: () => const Center(
-                child: CircularProgressIndicator(),
-              ),
-              error: (error, stack) => Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.error_outline,
-                      size: 64,
-                      color: theme.colorScheme.error,
-                    ),
-                    const SizedBox(height: AppConstants.spacingM),
-                    Text(
-                      'Failed to load novels',
-                      style: theme.textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: AppConstants.spacingS),
-                    Text(
-                      error.toString(),
-                      style: theme.textTheme.bodyMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: AppConstants.spacingM),
-                    ElevatedButton(
-                      onPressed: () {
-                        ref.invalidate(browseNotifierProvider);
-                      },
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
   Widget _buildNovelsGrid(List<Novel> novels) {
-    if (novels.isEmpty) {
+    if (novels.isEmpty && !ref.read(browseNotifierProvider.notifier).hasMore) {
       return const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.explore_outlined,
-              size: 64,
-              color: Colors.grey,
-            ),
+            Icon(Icons.explore_outlined, size: 64, color: Colors.grey),
             SizedBox(height: AppConstants.spacingM),
             Text(
               'No novels found',
@@ -193,39 +177,85 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
             SizedBox(height: AppConstants.spacingS),
             Text(
               'Try adjusting your filters or search terms',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey,
-              ),
+              style: TextStyle(fontSize: 14, color: Colors.grey),
             ),
           ],
         ),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.all(AppConstants.spacingS),
-      child: GridView.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: AppConstants.gridCrossAxisCount,
-          childAspectRatio: AppConstants.gridChildAspectRatio,
-          crossAxisSpacing: AppConstants.gridSpacing,
-          mainAxisSpacing: AppConstants.gridSpacing,
-        ),
-        itemCount: novels.length,
-        itemBuilder: (context, index) {
-          final novel = novels[index];
-          return NovelCard(
-            novel: novel,
-            onTap: () {
-              gAds.interInstance.showInterstitialAd();
-              _navigateToNovelDetails(novel.id);
-            },
-            onLongPress: () => _showNovelOptions(novel),
-          );
-        },
-      ),
+    return PaginatedGrid(
+      key: ValueKey(ref.read(browseNotifierProvider.notifier).sourceId),
+      hasMore: () => ref.read(browseNotifierProvider.notifier).hasMore,
+      loadMore: () => ref.read(browseNotifierProvider.notifier).loadMore(),
+      itemCount: novels.length,
+      itemBuilder: (context, index) {
+        final novel = novels[index];
+        return NovelCard(
+          novel: novel,
+          onTap: () {
+            gAds.interInstance.showInterstitialAd();
+            _navigateToNovelDetails(novel.id);
+          },
+          onLongPress: () => _showNovelOptions(novel),
+        );
+      },
     );
+  }
+
+  /// Browse categories. For online sources they become a genre search on
+  /// the site (see `OnlineNovelSource.categoryGenres`).
+  List<Widget> _buildCategoryChips() {
+    return [
+      custom.FilterChip(
+        label: AppConstants.filterAll,
+        isSelected: _selectedFilter == AppConstants.filterAll,
+        onTap: () => _onFilterChanged(AppConstants.filterAll),
+      ),
+      const SizedBox(width: AppConstants.spacingS),
+      custom.FilterChip(
+        label: AppConstants.filterDramatic,
+        isSelected: _selectedFilter == AppConstants.filterDramatic,
+        onTap: () => _onFilterChanged(AppConstants.filterDramatic),
+      ),
+      const SizedBox(width: AppConstants.spacingS),
+      custom.FilterChip(
+        label: AppConstants.filterRevenge,
+        isSelected: _selectedFilter == AppConstants.filterRevenge,
+        onTap: () => _onFilterChanged(AppConstants.filterRevenge),
+      ),
+      const SizedBox(width: AppConstants.spacingS),
+      custom.FilterChip(
+        label: AppConstants.filterLove,
+        isSelected: _selectedFilter == AppConstants.filterLove,
+        onTap: () => _onFilterChanged(AppConstants.filterLove),
+      ),
+      const SizedBox(width: AppConstants.spacingS),
+      custom.FilterChip(
+        label: AppConstants.filterRomantic,
+        isSelected: _selectedFilter == AppConstants.filterRomantic,
+        onTap: () => _onFilterChanged(AppConstants.filterRomantic),
+      ),
+    ];
+  }
+
+  /// One chip per online catalog (English / Arabic).
+  List<Widget> _buildSourceChips() {
+    final selected = ref.watch(selectedNovelSourceProvider);
+    return [
+      for (final source in onlineNovelSources) ...[
+        if (source != onlineNovelSources.first)
+          const SizedBox(width: AppConstants.spacingS),
+        custom.FilterChip(
+          label: source.label,
+          isSelected: selected == source.key,
+          onTap: () {
+            _searchController.clear();
+            ref.read(selectedNovelSourceProvider.notifier).select(source.key);
+          },
+        ),
+      ],
+    ];
   }
 
   void _onFilterChanged(String filter) {
@@ -250,11 +280,17 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
           children: [
             Consumer(
               builder: (context, ref, child) {
-                final isInLibraryAsync = ref.watch(isNovelInLibraryProvider(novel.id));
+                final isInLibraryAsync = ref.watch(
+                  isNovelInLibraryProvider(novel.id),
+                );
                 return isInLibraryAsync.when(
                   data: (isInLibrary) => ListTile(
-                    leading: Icon(isInLibrary ? Icons.remove_circle : Icons.library_add),
-                    title: Text(isInLibrary ? 'Remove from Library' : 'Add to Library'),
+                    leading: Icon(
+                      isInLibrary ? Icons.remove_circle : Icons.library_add,
+                    ),
+                    title: Text(
+                      isInLibrary ? 'Remove from Library' : 'Add to Library',
+                    ),
                     onTap: () {
                       Navigator.pop(context);
                       if (isInLibrary) {
@@ -277,10 +313,14 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
             ),
             ListTile(
               leading: const Icon(Icons.favorite_border),
-              title: Text(novel.isFavorite ? 'Remove from Favorites' : 'Add to Favorites'),
+              title: Text(
+                novel.isFavorite ? 'Remove from Favorites' : 'Add to Favorites',
+              ),
               onTap: () {
                 Navigator.pop(context);
-                ref.read(browseNotifierProvider.notifier).toggleFavorite(novel.id);
+                ref
+                    .read(browseNotifierProvider.notifier)
+                    .toggleFavorite(novel.id);
               },
             ),
             ListTile(
@@ -300,7 +340,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
   void _addToLibrary(Novel novel) {
     // Add novel to library
     ref.read(browseNotifierProvider.notifier).addToLibrary(novel);
-    
+
     // Show success message
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -319,7 +359,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
   void _removeFromLibrary(Novel novel) {
     // Remove novel from library
     ref.read(browseNotifierProvider.notifier).removeFromLibrary(novel);
-    
+
     // Show success message
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -353,9 +393,13 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
             onPressed: () {
               Navigator.pop(context);
               if (isManga) {
-                ref.read(mangaBrowseNotifierProvider.notifier).searchMangas(_searchController.text);
+                ref
+                    .read(mangaBrowseNotifierProvider.notifier)
+                    .searchMangas(_searchController.text);
               } else {
-                ref.read(browseNotifierProvider.notifier).searchNovels(_searchController.text);
+                ref
+                    .read(browseNotifierProvider.notifier)
+                    .searchNovels(_searchController.text);
               }
             },
             child: const Text('Search'),

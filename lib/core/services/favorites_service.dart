@@ -53,12 +53,13 @@ class FavoritesService {
     await _saveToPreferences();
   }
 
-  static Future<List<Novel>> getFavoriteNovels(NovelService novelService) async {
+  static Future<List<Novel>> getFavoriteNovels(
+    NovelService novelService,
+  ) async {
     final favoriteIds = await getFavoriteNovelIds();
     if (favoriteIds.isEmpty) return [];
-    
-    final allNovels = await novelService.getNovels();
-    return allNovels.where((novel) => favoriteIds.contains(novel.id)).toList();
+
+    return novelService.getSavedNovels(favoriteIds);
   }
 
   static Future<void> _saveToPreferences() async {
@@ -73,7 +74,10 @@ final favoritesServiceProvider = Provider<FavoritesService>((ref) {
 });
 
 // Provider to check if a novel is favorite
-final isNovelFavoriteProvider = FutureProvider.family<bool, String>((ref, novelId) async {
+final isNovelFavoriteProvider = FutureProvider.family<bool, String>((
+  ref,
+  novelId,
+) async {
   return await FavoritesService.isFavorite(novelId);
 });
 
@@ -119,6 +123,7 @@ class FavoritesNotifier extends StateNotifier<AsyncValue<List<String>>> {
   }
 }
 
-final favoritesServiceNotifierProvider = StateNotifierProvider<FavoritesNotifier, AsyncValue<List<String>>>((ref) {
-  return FavoritesNotifier();
-});
+final favoritesServiceNotifierProvider =
+    StateNotifierProvider<FavoritesNotifier, AsyncValue<List<String>>>((ref) {
+      return FavoritesNotifier();
+    });

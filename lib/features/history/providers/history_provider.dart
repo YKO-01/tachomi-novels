@@ -4,6 +4,9 @@ import '../../../core/models/novel.dart';
 import '../../../core/models/chapter.dart';
 import '../../../core/models/novel_history.dart';
 import '../../../core/services/history_service.dart';
+import '../../../core/services/manga_service.dart';
+import '../../../core/services/novel_service.dart';
+import '../../../core/services/provider_access_service.dart';
 
 /// HistoryNotifier - Manages reading history state
 /// Provides reactive state management for the history feature
@@ -101,12 +104,30 @@ final historyProvider = StateNotifierProvider<HistoryNotifier, AsyncValue<List<N
 });
 
 // MARK: - Additional Providers
+/// What the History page shows. While the config disables the extra
+/// providers, their entries are hidden (not deleted): they can't be opened
+/// and their covers are hosted on the providers' sites.
+final visibleHistoryProvider = Provider<AsyncValue<List<NovelHistory>>>((ref) {
+  final histories = ref.watch(historyProvider);
+  if (ref.watch(additionalProvidersEnabledProvider)) return histories;
+  final mangaService = ref.watch(mangaServiceProvider);
+  return histories.whenData(
+    (items) => items
+        .where(
+          (h) =>
+              !NovelService.isFromProvider(h.novelId) &&
+              !mangaService.isRemote(h.novelId),
+        )
+        .toList(),
+  );
+});
+
 final novelHistoryProvider = FutureProvider.family<NovelHistory?, String>((ref, novelId) async {
   return await HistoryService.getNovelHistory(novelId);
 });
 
 final historyCountProvider = Provider<int>((ref) {
-  final historyState = ref.watch(historyProvider);
+  final historyState = ref.watch(visibleHistoryProvider);
   return historyState.when(
     data: (histories) => histories.length,
     loading: () => 0,

@@ -48,7 +48,7 @@ class ReaderState {
       currentChapterIndex: currentChapterIndex ?? this.currentChapterIndex,
       isBookmarked: isBookmarked ?? this.isBookmarked,
       isLoading: isLoading ?? this.isLoading,
-      error: error ?? this.error,
+      error: error,
     );
   }
 }
@@ -61,7 +61,7 @@ class ReaderNotifier extends StateNotifier<ReaderState> {
 
   Future<void> loadChapter(String novelId, String chapterId) async {
     state = state.copyWith(isLoading: true, error: null);
-    
+
     try {
       final novel = await _novelService.getNovelById(novelId);
       final chapters = await _novelService.getChaptersByNovelId(novelId);
@@ -83,18 +83,16 @@ class ReaderNotifier extends StateNotifier<ReaderState> {
           );
           return;
         }
+        chapter = await _novelService.loadChapterContent(chapter);
       }
-      
+
       if (novel == null) {
-        state = state.copyWith(
-          isLoading: false,
-          error: 'Novel not found',
-        );
+        state = state.copyWith(isLoading: false, error: 'Novel not found');
         return;
       }
-      
+
       final chapterIndex = chapters.indexWhere((c) => c.id == chapterId);
-      
+
       state = state.copyWith(
         novel: novel,
         chapter: chapter,
@@ -102,20 +100,21 @@ class ReaderNotifier extends StateNotifier<ReaderState> {
         currentChapterIndex: chapterIndex >= 0 ? chapterIndex : 0,
         isLoading: false,
       );
-      
+
       // Add to history immediately when chapter loads successfully
       try {
-        await _ref.read(historyProvider.notifier).addNovelToHistory(novel, chapter);
-        debugPrint('ReaderProvider: Added to history immediately - ${novel.title}, ${chapter.title}');
+        await _ref
+            .read(historyProvider.notifier)
+            .addNovelToHistory(novel, chapter);
+        debugPrint(
+          'ReaderProvider: Added to history immediately - ${novel.title}, ${chapter.title}',
+        );
       } catch (error) {
         debugPrint('ReaderProvider: Error adding to history - $error');
         // Don't fail the chapter load if history fails
       }
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: e.toString(),
-      );
+      state = state.copyWith(isLoading: false, error: e.toString());
     }
   }
 
@@ -123,18 +122,7 @@ class ReaderNotifier extends StateNotifier<ReaderState> {
     if (state.hasNextChapter && state.novel != null) {
       final nextIndex = state.currentChapterIndex + 1;
       final nextChapter = state.chapters[nextIndex];
-      state = state.copyWith(
-        chapter: nextChapter,
-        currentChapterIndex: nextIndex,
-      );
-      
-      // Add to history immediately when navigating to next chapter
-      try {
-        await _ref.read(historyProvider.notifier).addNovelToHistory(state.novel!, nextChapter);
-        debugPrint('ReaderProvider: Added next chapter to history - ${state.novel!.title}, ${nextChapter.title}');
-      } catch (error) {
-        debugPrint('ReaderProvider: Error adding next chapter to history - $error');
-      }
+      await loadChapter(state.novel!.id, nextChapter.id);
     }
   }
 
@@ -142,18 +130,7 @@ class ReaderNotifier extends StateNotifier<ReaderState> {
     if (state.hasPreviousChapter && state.novel != null) {
       final prevIndex = state.currentChapterIndex - 1;
       final prevChapter = state.chapters[prevIndex];
-      state = state.copyWith(
-        chapter: prevChapter,
-        currentChapterIndex: prevIndex,
-      );
-      
-      // Add to history immediately when navigating to previous chapter
-      try {
-        await _ref.read(historyProvider.notifier).addNovelToHistory(state.novel!, prevChapter);
-        debugPrint('ReaderProvider: Added previous chapter to history - ${state.novel!.title}, ${prevChapter.title}');
-      } catch (error) {
-        debugPrint('ReaderProvider: Error adding previous chapter to history - $error');
-      }
+      await loadChapter(state.novel!.id, prevChapter.id);
     }
   }
 
@@ -163,34 +140,52 @@ class ReaderNotifier extends StateNotifier<ReaderState> {
 
   Future<void> trackReadingProgress(double progress) async {
     if (state.novel != null && state.chapter != null) {
-      debugPrint('ReaderProvider: Tracking reading progress - ${state.novel!.title}, ${state.chapter!.title}, Progress: $progress');
+      debugPrint(
+        'ReaderProvider: Tracking reading progress - ${state.novel!.title}, ${state.chapter!.title}, Progress: $progress',
+      );
       // Add novel to history when reading
-      await _ref.read(historyProvider.notifier).addNovelToHistory(state.novel!, state.chapter!);
+      await _ref
+          .read(historyProvider.notifier)
+          .addNovelToHistory(state.novel!, state.chapter!);
     } else {
-      debugPrint('ReaderProvider: Cannot track progress - novel or chapter is null');
+      debugPrint(
+        'ReaderProvider: Cannot track progress - novel or chapter is null',
+      );
     }
   }
 
   Future<void> markChapterAsCompleted() async {
     if (state.novel != null && state.chapter != null) {
-      debugPrint('ReaderProvider: Chapter completed - ${state.novel!.title}, ${state.chapter!.title}');
+      debugPrint(
+        'ReaderProvider: Chapter completed - ${state.novel!.title}, ${state.chapter!.title}',
+      );
       // Update history with completed chapter
-      await _ref.read(historyProvider.notifier).addNovelToHistory(state.novel!, state.chapter!);
+      await _ref
+          .read(historyProvider.notifier)
+          .addNovelToHistory(state.novel!, state.chapter!);
     }
   }
 
   Future<void> updateReadingProgress(double progress) async {
     if (state.novel != null && state.chapter != null) {
-      debugPrint('ReaderProvider: Updating reading progress - ${state.novel!.title}, ${state.chapter!.title}, Progress: $progress');
+      debugPrint(
+        'ReaderProvider: Updating reading progress - ${state.novel!.title}, ${state.chapter!.title}, Progress: $progress',
+      );
       // Update history with current reading progress
-      await _ref.read(historyProvider.notifier).addNovelToHistory(state.novel!, state.chapter!);
+      await _ref
+          .read(historyProvider.notifier)
+          .addNovelToHistory(state.novel!, state.chapter!);
     } else {
-      debugPrint('ReaderProvider: Cannot update progress - novel or chapter is null');
+      debugPrint(
+        'ReaderProvider: Cannot update progress - novel or chapter is null',
+      );
     }
   }
 }
 
-final readerProvider = StateNotifierProvider<ReaderNotifier, ReaderState>((ref) {
+final readerProvider = StateNotifierProvider<ReaderNotifier, ReaderState>((
+  ref,
+) {
   final novelService = ref.watch(novelServiceProvider);
   return ReaderNotifier(novelService, ref);
 });
@@ -226,11 +221,11 @@ class ReaderSettings {
 
 class ReaderSettingsNotifier extends StateNotifier<ReaderSettings> {
   final Ref _ref;
-  
+
   ReaderSettingsNotifier(this._ref) : super(const ReaderSettings()) {
     // Initialize from user settings
     _syncWithUserSettings();
-    
+
     // Listen to user settings changes and sync
     _ref.listen<UserSettings>(settingsProvider, (previous, next) {
       if (previous != next) {
@@ -283,8 +278,9 @@ class ReaderSettingsNotifier extends StateNotifier<ReaderSettings> {
   }
 }
 
-final readerSettingsProvider = StateNotifierProvider<ReaderSettingsNotifier, ReaderSettings>((ref) {
-  return ReaderSettingsNotifier(ref);
-});
+final readerSettingsProvider =
+    StateNotifierProvider<ReaderSettingsNotifier, ReaderSettings>((ref) {
+      return ReaderSettingsNotifier(ref);
+    });
 
 enum ReaderTheme { light, dark, sepia }

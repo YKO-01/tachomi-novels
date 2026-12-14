@@ -6,6 +6,7 @@ class MangaChapter {
   final String releaseDate;
   final List<String> pages;
   final String url;
+  final Map<String, String> headers;
 
   MangaChapter({
     required this.id,
@@ -15,6 +16,10 @@ class MangaChapter {
     required this.releaseDate,
     required this.pages,
     required this.url,
+    this.headers = const {
+      "User-Agent": "Mozilla/5.0",
+      "Referer": "https://en-thunderscans.com/",
+    },
   });
 
   factory MangaChapter.fromJson(Map<String, dynamic> json) {
@@ -30,6 +35,7 @@ class MangaChapter {
   }
 
   /// "1.0" -> "1", "1.5" stays "1.5"
-  String get displayNumber =>
-      number == number.roundToDouble() ? number.toInt().toString() : number.toString();
+  String get displayNumber => number == number.roundToDouble()
+      ? number.toInt().toString()
+      : number.toString();
 }

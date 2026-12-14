@@ -287,6 +287,11 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
     );
   }
 
+  /// Arabic chapters (ArNovel) read right to left.
+  static final _arabic = RegExp(r'[؀-ۿ]');
+  bool _isRtl(String text) =>
+      _arabic.hasMatch(text.length > 400 ? text.substring(0, 400) : text);
+
   TextStyle _getTextStyle({
     required double fontSize,
     required Color color,
@@ -401,6 +406,9 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
             // Chapter Content
             Text(
               chapter.content,
+              textDirection: _isRtl(chapter.content)
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
               style: _getTextStyle(
                 fontSize: readerSettings.fontSize,
                 color: theme.textColor,

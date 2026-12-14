@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tachomi_novel/const.dart';
 import '../../../core/models/manga.dart';
+import '../../../core/services/provider_access_service.dart';
+import '../../../shared/widgets/paginated_grid.dart';
 import '../../../core/services/library_service.dart';
 import '../../../core/services/favorites_service.dart';
 import '../../../shared/widgets/manga_card.dart';
@@ -36,7 +38,11 @@ class _MangaBrowseViewState extends ConsumerState<MangaBrowseView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(mangaBrowseNotifierProvider.notifier).loadMangas();
+      // While the config JSON is still loading, the provider listener loads
+      // the right catalog once the result arrives.
+      if (!ref.read(providerAccessProvider).isLoading) {
+        ref.read(mangaBrowseNotifierProvider.notifier).loadMangas();
+      }
     });
   }
 
@@ -53,9 +59,12 @@ class _MangaBrowseViewState extends ConsumerState<MangaBrowseView> {
           padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingS),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacingM),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppConstants.spacingM,
+            ),
             itemCount: _genreFilters.length,
-            separatorBuilder: (context, index) => const SizedBox(width: AppConstants.spacingS),
+            separatorBuilder: (context, index) =>
+                const SizedBox(width: AppConstants.spacingS),
             itemBuilder: (context, index) {
               final filter = _genreFilters[index];
               return custom.FilterChip(
@@ -71,9 +80,7 @@ class _MangaBrowseViewState extends ConsumerState<MangaBrowseView> {
         Expanded(
           child: mangaState.when(
             data: (mangas) => _buildMangaGrid(mangas),
-            loading: () => const Center(
-              child: CircularProgressIndicator(),
-            ),
+            loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, stack) => Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -97,7 +104,9 @@ class _MangaBrowseViewState extends ConsumerState<MangaBrowseView> {
                   const SizedBox(height: AppConstants.spacingM),
                   ElevatedButton(
                     onPressed: () {
-                      ref.read(mangaBrowseNotifierProvider.notifier).loadMangas();
+                      ref
+                          .read(mangaBrowseNotifierProvider.notifier)
+                          .loadMangas();
                     },
                     child: const Text('Retry'),
                   ),
@@ -111,16 +120,13 @@ class _MangaBrowseViewState extends ConsumerState<MangaBrowseView> {
   }
 
   Widget _buildMangaGrid(List<Manga> mangas) {
-    if (mangas.isEmpty) {
+    if (mangas.isEmpty &&
+        !ref.read(mangaBrowseNotifierProvider.notifier).hasMore) {
       return const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.explore_outlined,
-              size: 64,
-              color: Colors.grey,
-            ),
+            Icon(Icons.explore_outlined, size: 64, color: Colors.grey),
             SizedBox(height: AppConstants.spacingM),
             Text(
               'No manga found',
@@ -133,38 +139,29 @@ class _MangaBrowseViewState extends ConsumerState<MangaBrowseView> {
             SizedBox(height: AppConstants.spacingS),
             Text(
               'Try adjusting your filters or search terms',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey,
-              ),
+              style: TextStyle(fontSize: 14, color: Colors.grey),
             ),
           ],
         ),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.all(AppConstants.spacingS),
-      child: GridView.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: AppConstants.gridCrossAxisCount,
-          childAspectRatio: AppConstants.gridChildAspectRatio,
-          crossAxisSpacing: AppConstants.gridSpacing,
-          mainAxisSpacing: AppConstants.gridSpacing,
-        ),
-        itemCount: mangas.length,
-        itemBuilder: (context, index) {
-          final manga = mangas[index];
-          return MangaCard(
-            manga: manga,
-            onTap: () {
-              gAds.interInstance.showInterstitialAd();
-              context.push('/manga-details/${manga.id}');
-            },
-            onLongPress: () => _showMangaOptions(manga),
-          );
-        },
-      ),
+    return PaginatedGrid(
+      key: ValueKey(ref.read(mangaBrowseNotifierProvider.notifier).sourceId),
+      hasMore: () => ref.read(mangaBrowseNotifierProvider.notifier).hasMore,
+      loadMore: () => ref.read(mangaBrowseNotifierProvider.notifier).loadMore(),
+      itemCount: mangas.length,
+      itemBuilder: (context, index) {
+        final manga = mangas[index];
+        return MangaCard(
+          manga: manga,
+          onTap: () {
+            gAds.interInstance.showInterstitialAd();
+            context.push('/manga-details/${manga.id}');
+          },
+          onLongPress: () => _showMangaOptions(manga),
+        );
+      },
     );
   }
 
@@ -185,11 +182,17 @@ class _MangaBrowseViewState extends ConsumerState<MangaBrowseView> {
           children: [
             Consumer(
               builder: (context, ref, child) {
-                final isInLibraryAsync = ref.watch(isNovelInLibraryProvider(manga.id));
+                final isInLibraryAsync = ref.watch(
+                  isNovelInLibraryProvider(manga.id),
+                );
                 final isInLibrary = isInLibraryAsync.valueOrNull ?? false;
                 return ListTile(
-                  leading: Icon(isInLibrary ? Icons.remove_circle : Icons.library_add),
-                  title: Text(isInLibrary ? 'Remove from Library' : 'Add to Library'),
+                  leading: Icon(
+                    isInLibrary ? Icons.remove_circle : Icons.library_add,
+                  ),
+                  title: Text(
+                    isInLibrary ? 'Remove from Library' : 'Add to Library',
+                  ),
                   onTap: () async {
                     Navigator.pop(context);
                     await LibraryService.toggleLibrary(manga.id);
@@ -198,9 +201,11 @@ class _MangaBrowseViewState extends ConsumerState<MangaBrowseView> {
                     if (mounted) {
                       ScaffoldMessenger.of(this.context).showSnackBar(
                         SnackBar(
-                          content: Text(isInLibrary
-                              ? '${manga.title} removed from library'
-                              : '${manga.title} added to library'),
+                          content: Text(
+                            isInLibrary
+                                ? '${manga.title} removed from library'
+                                : '${manga.title} added to library',
+                          ),
                           duration: const Duration(seconds: 2),
                         ),
                       );
@@ -211,11 +216,17 @@ class _MangaBrowseViewState extends ConsumerState<MangaBrowseView> {
             ),
             Consumer(
               builder: (context, ref, child) {
-                final isFavoriteAsync = ref.watch(isNovelFavoriteProvider(manga.id));
+                final isFavoriteAsync = ref.watch(
+                  isNovelFavoriteProvider(manga.id),
+                );
                 final isFavorite = isFavoriteAsync.valueOrNull ?? false;
                 return ListTile(
-                  leading: Icon(isFavorite ? Icons.favorite : Icons.favorite_border),
-                  title: Text(isFavorite ? 'Remove from Favorites' : 'Add to Favorites'),
+                  leading: Icon(
+                    isFavorite ? Icons.favorite : Icons.favorite_border,
+                  ),
+                  title: Text(
+                    isFavorite ? 'Remove from Favorites' : 'Add to Favorites',
+                  ),
                   onTap: () async {
                     Navigator.pop(context);
                     await FavoritesService.toggleFavorite(manga.id);

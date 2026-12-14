@@ -2,21 +2,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/novel.dart';
 import '../../../core/services/novel_service.dart';
 import '../../../core/services/library_service.dart';
+import '../../../core/services/provider_access_service.dart';
 import '../../../shared/constants/app_constants.dart';
 
 final libraryProvider = FutureProvider<List<Novel>>((ref) async {
+  ref.watch(additionalProvidersEnabledProvider);
   final novelService = ref.watch(novelServiceProvider);
   final libraryNovelIds = await LibraryService.getLibraryNovelIds();
-  
-  final allNovels = await novelService.getNovels();
-  // Filter to only show novels that are in the library
-  return allNovels.where((novel) => libraryNovelIds.contains(novel.id)).toList();
+
+  return novelService.getSavedNovels(libraryNovelIds);
 });
 
-final libraryNotifierProvider = StateNotifierProvider<LibraryNotifier, AsyncValue<List<Novel>>>((ref) {
-  final novelService = ref.watch(novelServiceProvider);
-  return LibraryNotifier(novelService);
-});
+final libraryNotifierProvider =
+    StateNotifierProvider<LibraryNotifier, AsyncValue<List<Novel>>>((ref) {
+      final novelService = ref.watch(novelServiceProvider);
+      final notifier = LibraryNotifier(novelService);
+      ref.listen<bool>(additionalProvidersEnabledProvider, (_, __) {
+        notifier.loadNovels();
+      });
+      return notifier;
+    });
 
 class LibraryNotifier extends StateNotifier<AsyncValue<List<Novel>>> {
   final NovelService _novelService;
@@ -27,9 +32,11 @@ class LibraryNotifier extends StateNotifier<AsyncValue<List<Novel>>> {
 
   Future<void> loadNovels() async {
     state = const AsyncValue.loading();
-    
+
     try {
-      final novels = await _novelService.getNovels();
+      final novels = await _novelService.getSavedNovels(
+        await LibraryService.getLibraryNovelIds(),
+      );
       _allNovels = novels;
       _applyCurrentFilter();
     } catch (e, stackTrace) {
@@ -43,30 +50,34 @@ class LibraryNotifier extends StateNotifier<AsyncValue<List<Novel>>> {
   }
 
   Future<void> _applyCurrentFilter() async {
-    if (_allNovels.isEmpty) return;
-    
     // Get library novel IDs from the shared service
     final libraryNovelIds = await LibraryService.getLibraryNovelIds();
-    
+
     // First filter to only show novels that are in the library
-    List<Novel> libraryNovels = _allNovels.where((novel) => libraryNovelIds.contains(novel.id)).toList();
-    
+    List<Novel> libraryNovels = _allNovels
+        .where((novel) => libraryNovelIds.contains(novel.id))
+        .toList();
+
     // Then apply the status filter
     List<Novel> filteredNovels = libraryNovels;
-    
+
     switch (_currentFilter) {
       case AppConstants.filterCompleted:
-        filteredNovels = libraryNovels.where((novel) => novel.status == AppConstants.statusCompleted).toList();
+        filteredNovels = libraryNovels
+            .where((novel) => novel.status == AppConstants.statusCompleted)
+            .toList();
         break;
       case AppConstants.filterOngoing:
-        filteredNovels = libraryNovels.where((novel) => novel.status == AppConstants.statusOngoing).toList();
+        filteredNovels = libraryNovels
+            .where((novel) => novel.status == AppConstants.statusOngoing)
+            .toList();
         break;
       case AppConstants.filterAll:
       default:
         filteredNovels = libraryNovels;
         break;
     }
-    
+
     state = AsyncValue.data(filteredNovels);
   }
 

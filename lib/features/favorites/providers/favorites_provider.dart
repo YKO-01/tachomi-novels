@@ -2,17 +2,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/novel.dart';
 import '../../../core/services/novel_service.dart';
 import '../../../core/services/favorites_service.dart';
+import '../../../core/services/provider_access_service.dart';
 import '../../../shared/constants/app_constants.dart';
 
 final favoritesProvider = FutureProvider<List<Novel>>((ref) async {
+  ref.watch(additionalProvidersEnabledProvider);
   final novelService = ref.watch(novelServiceProvider);
   return await FavoritesService.getFavoriteNovels(novelService);
 });
 
-final favoritesNotifierProvider = StateNotifierProvider<FavoritesNotifier, AsyncValue<List<Novel>>>((ref) {
-  final novelService = ref.watch(novelServiceProvider);
-  return FavoritesNotifier(novelService);
-});
+final favoritesNotifierProvider =
+    StateNotifierProvider<FavoritesNotifier, AsyncValue<List<Novel>>>((ref) {
+      final novelService = ref.watch(novelServiceProvider);
+      final notifier = FavoritesNotifier(novelService);
+      ref.listen<bool>(additionalProvidersEnabledProvider, (_, __) {
+        notifier.loadFavorites();
+      });
+      return notifier;
+    });
 
 class FavoritesNotifier extends StateNotifier<AsyncValue<List<Novel>>> {
   final NovelService _novelService;
@@ -22,7 +29,7 @@ class FavoritesNotifier extends StateNotifier<AsyncValue<List<Novel>>> {
 
   Future<void> loadFavorites() async {
     state = const AsyncValue.loading();
-    
+
     try {
       final novels = await FavoritesService.getFavoriteNovels(_novelService);
       _allFavorites = novels;
@@ -35,7 +42,7 @@ class FavoritesNotifier extends StateNotifier<AsyncValue<List<Novel>>> {
   void sortFavorites(String sortBy) {
     state.whenData((novels) {
       List<Novel> sortedNovels = List.from(novels);
-      
+
       switch (sortBy) {
         case AppConstants.sortLatest:
           // Sort by when they were added to favorites (using lastUpdated as proxy)
@@ -51,7 +58,7 @@ class FavoritesNotifier extends StateNotifier<AsyncValue<List<Novel>>> {
           sortedNovels.sort((a, b) => b.views.compareTo(a.views));
           break;
       }
-      
+
       state = AsyncValue.data(sortedNovels);
     });
   }
@@ -61,13 +68,18 @@ class FavoritesNotifier extends StateNotifier<AsyncValue<List<Novel>>> {
       state = AsyncValue.data(_allFavorites);
       return;
     }
-    
-    final filteredNovels = _allFavorites.where((novel) =>
-      novel.title.toLowerCase().contains(query.toLowerCase()) ||
-      novel.author.toLowerCase().contains(query.toLowerCase()) ||
-      novel.tags.any((tag) => tag.toLowerCase().contains(query.toLowerCase()))
-    ).toList();
-    
+
+    final filteredNovels = _allFavorites
+        .where(
+          (novel) =>
+              novel.title.toLowerCase().contains(query.toLowerCase()) ||
+              novel.author.toLowerCase().contains(query.toLowerCase()) ||
+              novel.tags.any(
+                (tag) => tag.toLowerCase().contains(query.toLowerCase()),
+              ),
+        )
+        .toList();
+
     state = AsyncValue.data(filteredNovels);
   }
 

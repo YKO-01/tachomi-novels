@@ -14,7 +14,7 @@ class HistoryPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final historyState = ref.watch(historyProvider);
+    final historyState = ref.watch(visibleHistoryProvider);
     final theme = Theme.of(context);
 
     return Scaffold(

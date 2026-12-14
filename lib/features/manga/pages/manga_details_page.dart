@@ -13,10 +13,7 @@ import '../providers/manga_providers.dart';
 class MangaDetailsPage extends ConsumerStatefulWidget {
   final String mangaId;
 
-  const MangaDetailsPage({
-    super.key,
-    required this.mangaId,
-  });
+  const MangaDetailsPage({super.key, required this.mangaId});
 
   @override
   ConsumerState<MangaDetailsPage> createState() => _MangaDetailsPageState();
@@ -36,7 +33,9 @@ class _MangaDetailsPageState extends ConsumerState<MangaDetailsPage> {
               ? FloatingActionButton.extended(
                   onPressed: () {
                     gAds.interInstance.showInterstitialAd();
-                    context.push('/manga-reader/${manga.id}/${chapters.first.id}');
+                    context.push(
+                      '/manga-reader/${manga.id}/${chapters.first.id}',
+                    );
                   },
                   icon: const Icon(Icons.play_arrow),
                   label: const Text('Start Reading'),
@@ -89,7 +88,10 @@ class _MangaDetailsPageState extends ConsumerState<MangaDetailsPage> {
     );
   }
 
-  Widget _buildMangaDetails(Manga manga, AsyncValue<List<MangaChapter>> chaptersAsync) {
+  Widget _buildMangaDetails(
+    Manga manga,
+    AsyncValue<List<MangaChapter>> chaptersAsync,
+  ) {
     return CustomScrollView(
       slivers: [
         // App Bar with cover image
@@ -101,7 +103,8 @@ class _MangaDetailsPageState extends ConsumerState<MangaDetailsPage> {
               imageUrl: manga.coverImage,
               fit: BoxFit.cover,
               httpHeaders: const {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+                'User-Agent':
+                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
               },
               maxWidthDiskCache: 1000,
               maxHeightDiskCache: 1000,
@@ -118,7 +121,9 @@ class _MangaDetailsPageState extends ConsumerState<MangaDetailsPage> {
           actions: [
             Consumer(
               builder: (context, ref, child) {
-                final isFavoriteAsync = ref.watch(isNovelFavoriteProvider(manga.id));
+                final isFavoriteAsync = ref.watch(
+                  isNovelFavoriteProvider(manga.id),
+                );
                 final isFavorite = isFavoriteAsync.valueOrNull ?? false;
                 return IconButton(
                   icon: Icon(
@@ -152,7 +157,9 @@ class _MangaDetailsPageState extends ConsumerState<MangaDetailsPage> {
                 Text(
                   '${manga.type} • ${manga.status}',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.7),
                   ),
                 ),
 
@@ -176,14 +183,20 @@ class _MangaDetailsPageState extends ConsumerState<MangaDetailsPage> {
                 Wrap(
                   spacing: AppConstants.spacingS,
                   runSpacing: AppConstants.spacingS,
-                  children: manga.genres.map((genre) => Chip(
-                    label: Text(genre),
-                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                    labelStyle: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  )).toList(),
+                  children: manga.genres
+                      .map(
+                        (genre) => Chip(
+                          label: Text(genre),
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.1),
+                          labelStyle: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      )
+                      .toList(),
                 ),
 
                 const SizedBox(height: AppConstants.spacingM),
@@ -207,23 +220,32 @@ class _MangaDetailsPageState extends ConsumerState<MangaDetailsPage> {
                     Expanded(
                       child: Consumer(
                         builder: (context, ref, child) {
-                          final isInLibraryAsync = ref.watch(isNovelInLibraryProvider(manga.id));
-                          final isInLibrary = isInLibraryAsync.valueOrNull ?? false;
+                          final isInLibraryAsync = ref.watch(
+                            isNovelInLibraryProvider(manga.id),
+                          );
+                          final isInLibrary =
+                              isInLibraryAsync.valueOrNull ?? false;
                           return ElevatedButton.icon(
                             onPressed: () async {
                               await LibraryService.toggleLibrary(manga.id);
-                              ref.invalidate(isNovelInLibraryProvider(manga.id));
+                              ref.invalidate(
+                                isNovelInLibraryProvider(manga.id),
+                              );
                               ref.invalidate(mangaLibraryProvider);
                             },
                             icon: Icon(isInLibrary ? Icons.remove : Icons.add),
-                            label: Text(isInLibrary ? 'Remove from Library' : 'Add to Library'),
+                            label: Text(
+                              isInLibrary
+                                  ? 'Remove from Library'
+                                  : 'Add to Library',
+                            ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: isInLibrary
-                                ? Theme.of(context).colorScheme.error
-                                : Theme.of(context).colorScheme.primary,
+                                  ? Theme.of(context).colorScheme.error
+                                  : Theme.of(context).colorScheme.primary,
                               foregroundColor: isInLibrary
-                                ? Theme.of(context).colorScheme.onError
-                                : Theme.of(context).colorScheme.onPrimary,
+                                  ? Theme.of(context).colorScheme.onError
+                                  : Theme.of(context).colorScheme.onPrimary,
                             ),
                           );
                         },
@@ -242,7 +264,9 @@ class _MangaDetailsPageState extends ConsumerState<MangaDetailsPage> {
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacingM),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppConstants.spacingM,
+                  ),
                   child: Text(
                     'Chapters (${chapters.length})',
                     style: Theme.of(context).textTheme.titleLarge,
@@ -250,34 +274,33 @@ class _MangaDetailsPageState extends ConsumerState<MangaDetailsPage> {
                 ),
               ),
               SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final chapter = chapters[index];
-                    return ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                        child: Text(
-                          chapter.displayNumber,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final chapter = chapters[index];
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.1),
+                      child: Text(
+                        chapter.displayNumber,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
                         ),
                       ),
-                      title: Text('Chapter ${chapter.displayNumber}'),
-                      subtitle: Text(
-                        '${chapter.pages.length} pages',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      onTap: () {
-                        gAds.interInstance.showInterstitialAd();
-                        context.push('/manga-reader/${manga.id}/${chapter.id}');
-                      },
-                    );
-                  },
-                  childCount: chapters.length,
-                ),
+                    ),
+                    title: Text('Chapter ${chapter.displayNumber}'),
+                    subtitle: Text(
+                      '${chapter.pages.length} pages',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    onTap: () {
+                      gAds.interInstance.showInterstitialAd();
+                      context.push('/manga-reader/${manga.id}/${chapter.id}');
+                    },
+                  );
+                }, childCount: chapters.length),
               ),
             ],
           ),
@@ -299,9 +322,7 @@ class _MangaDetailsPageState extends ConsumerState<MangaDetailsPage> {
         ),
 
         // Bottom spacing for floating button
-        const SliverToBoxAdapter(
-          child: SizedBox(height: 80),
-        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 80)),
       ],
     );
   }

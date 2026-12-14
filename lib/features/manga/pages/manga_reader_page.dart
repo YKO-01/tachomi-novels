@@ -51,19 +51,40 @@ class _MangaReaderPageState extends ConsumerState<MangaReaderPage> {
   Widget build(BuildContext context) {
     final mangaAsync = ref.watch(mangaDetailsProvider(widget.mangaId));
     final chaptersAsync = ref.watch(mangaChaptersProvider(widget.mangaId));
+    final chapterAsync = ref.watch(
+      mangaChapterProvider((widget.mangaId, widget.chapterId)),
+    );
     final theme = Theme.of(context);
 
     return Scaffold(
       backgroundColor: Colors.black,
       body: chaptersAsync.when(
         data: (chapters) {
-          final chapterIndex = chapters.indexWhere((chapter) => chapter.id == widget.chapterId);
+          final chapterIndex = chapters.indexWhere(
+            (chapter) => chapter.id == widget.chapterId,
+          );
           if (chapterIndex == -1) {
             return const Center(
-              child: Text('Chapter not found', style: TextStyle(color: Colors.white)),
+              child: Text(
+                'Chapter not found',
+                style: TextStyle(color: Colors.white),
+              ),
             );
           }
-          final chapter = chapters[chapterIndex];
+          if (chapterAsync.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (chapterAsync.hasError || chapterAsync.valueOrNull == null) {
+            return Center(
+              child: ElevatedButton(
+                onPressed: () => ref.invalidate(
+                  mangaChapterProvider((widget.mangaId, widget.chapterId)),
+                ),
+                child: const Text('Failed to load pages. Retry'),
+              ),
+            );
+          }
+          final chapter = chapterAsync.requireValue!;
 
           // Record reading history once the manga info is available
           mangaAsync.whenData((manga) {
@@ -87,22 +108,21 @@ class _MangaReaderPageState extends ConsumerState<MangaReaderPage> {
                       imageUrl: chapter.pages[index],
                       fit: BoxFit.fitWidth,
                       width: double.infinity,
-                      httpHeaders: const {
-                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-                        'Referer': 'https://en-thunderscans.com/',
-                      },
+                      httpHeaders: chapter.headers,
                       placeholder: (context, url) => Container(
                         height: 400,
                         color: Colors.grey[900],
-                        child: const Center(
-                          child: CircularProgressIndicator(),
-                        ),
+                        child: const Center(child: CircularProgressIndicator()),
                       ),
                       errorWidget: (context, url, error) => Container(
                         height: 200,
                         color: Colors.grey[900],
                         child: const Center(
-                          child: Icon(Icons.broken_image, color: Colors.white54, size: 48),
+                          child: Icon(
+                            Icons.broken_image,
+                            color: Colors.white54,
+                            size: 48,
+                          ),
                         ),
                       ),
                     );
@@ -124,7 +144,10 @@ class _MangaReaderPageState extends ConsumerState<MangaReaderPage> {
                     child: Row(
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.arrow_back, color: Colors.white),
+                          icon: const Icon(
+                            Icons.arrow_back,
+                            color: Colors.white,
+                          ),
                           onPressed: () => context.pop(),
                         ),
                         Expanded(
@@ -165,7 +188,9 @@ class _MangaReaderPageState extends ConsumerState<MangaReaderPage> {
                   right: 0,
                   child: Container(
                     padding: EdgeInsets.only(
-                      bottom: MediaQuery.of(context).padding.bottom + AppConstants.spacingS,
+                      bottom:
+                          MediaQuery.of(context).padding.bottom +
+                          AppConstants.spacingS,
                       top: AppConstants.spacingS,
                       left: AppConstants.spacingM,
                       right: AppConstants.spacingM,
@@ -176,7 +201,9 @@ class _MangaReaderPageState extends ConsumerState<MangaReaderPage> {
                       children: [
                         TextButton.icon(
                           onPressed: chapterIndex > 0
-                              ? () => _navigateToChapter(chapters[chapterIndex - 1])
+                              ? () => _navigateToChapter(
+                                  chapters[chapterIndex - 1],
+                                )
                               : null,
                           icon: const Icon(Icons.skip_previous),
                           label: const Text('Previous'),
@@ -191,7 +218,9 @@ class _MangaReaderPageState extends ConsumerState<MangaReaderPage> {
                         ),
                         TextButton.icon(
                           onPressed: chapterIndex < chapters.length - 1
-                              ? () => _navigateToChapter(chapters[chapterIndex + 1])
+                              ? () => _navigateToChapter(
+                                  chapters[chapterIndex + 1],
+                                )
                               : null,
                           icon: const Icon(Icons.skip_next),
                           label: const Text('Next'),
@@ -207,9 +236,7 @@ class _MangaReaderPageState extends ConsumerState<MangaReaderPage> {
             ],
           );
         },
-        loading: () => const Center(
-          child: CircularProgressIndicator(),
-        ),
+        loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

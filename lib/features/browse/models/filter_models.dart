@@ -1,10 +1,4 @@
-enum FilterType {
-  popular,
-  latest,
-  genre,
-  status,
-  sort,
-}
+enum FilterType { popular, latest, genre, status, sort }
 
 enum Genre {
   all,
@@ -19,20 +13,9 @@ enum Genre {
   sciFi,
 }
 
-enum NovelStatus {
-  all,
-  ongoing,
-  completed,
-  hiatus,
-}
+enum NovelStatus { all, ongoing, completed, hiatus }
 
-enum SortOption {
-  title,
-  dateAdded,
-  rating,
-  views,
-  author,
-}
+enum SortOption { title, dateAdded, rating, views, author }
 
 class FilterState {
   final FilterType activeFilter;
@@ -70,9 +53,9 @@ class FilterState {
   }
 
   bool get hasActiveFilters {
-    return selectedGenre != Genre.all || 
-           selectedStatus != NovelStatus.all ||
-           activeFilter != FilterType.popular;
+    return selectedGenre != Genre.all ||
+        selectedStatus != NovelStatus.all ||
+        activeFilter != FilterType.popular;
   }
 
   String get activeFilterLabel {
@@ -82,9 +65,13 @@ class FilterState {
       case FilterType.latest:
         return 'Latest';
       case FilterType.genre:
-        return selectedGenre == Genre.all ? 'Genre' : selectedGenre.name.toUpperCase();
+        return selectedGenre == Genre.all
+            ? 'Genre'
+            : selectedGenre.name.toUpperCase();
       case FilterType.status:
-        return selectedStatus == NovelStatus.all ? 'Status' : selectedStatus.name.toUpperCase();
+        return selectedStatus == NovelStatus.all
+            ? 'Status'
+            : selectedStatus.name.toUpperCase();
       case FilterType.sort:
         return 'Sort';
     }

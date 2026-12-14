@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:tachomi_novel/features/splash_screen.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/services/provider_access_service.dart';
 import 'shared/constants/app_constants.dart';
 import 'core/models/chapter.dart';
 import 'features/more/providers/settings_provider.dart';
@@ -34,6 +35,7 @@ class TachomiNovelApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(providerAccessProvider);
     final settings = ref.watch(settingsProvider);
     
     return MaterialApp.router(
